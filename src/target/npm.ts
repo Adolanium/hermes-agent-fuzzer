@@ -11,8 +11,8 @@ export function npmCliPath(nodeDir: string = path.dirname(process.execPath)): st
   return path.join(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js')
 }
 
-export function npmInvocation(): ToolInvocation {
-  const cli = npmCliPath()
+export function npmInvocation(nodeDir?: string): ToolInvocation {
+  const cli = npmCliPath(nodeDir)
   if (fs.existsSync(cli)) {
     return { command: process.execPath, prefix: [cli] }
   }

@@ -1,14 +1,32 @@
+import * as fs from 'node:fs'
 import * as os from 'node:os'
+import * as path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { npmCliPath, npmEngineBlocked, npmInvocation, quoteWinArg, readNpmVersion, uvExecutable } from '../src/target/npm.ts'
 
 describe('npm helpers', () => {
+  // Windows installs keep npm next to node.exe. macOS and Linux installs usually don't.
   it('runs npm through node npm-cli.js when that file exists', () => {
-    const npm = npmInvocation()
-    expect(npm.command).toBe(process.execPath)
-    expect(npm.prefix[0]).toBe(npmCliPath())
+    const nodeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fuzz-npm-'))
+    try {
+      const cli = npmCliPath(nodeDir)
+      fs.mkdirSync(path.dirname(cli), { recursive: true })
+      fs.writeFileSync(cli, '')
+      expect(npmInvocation(nodeDir)).toEqual({ command: process.execPath, prefix: [cli] })
+    } finally {
+      fs.rmSync(nodeDir, { recursive: true, force: true })
+    }
     expect(uvExecutable('win32')).toBe('uv.exe')
+  })
+
+  it('runs npm from PATH when npm-cli.js is not next to node', () => {
+    const npm = npmInvocation(path.join(os.tmpdir(), 'fuzz-npm-missing'))
+    expect(npm).toEqual(
+      process.platform === 'win32'
+        ? { command: 'cmd.exe', prefix: ['/d', '/s', '/c', 'npm'] }
+        : { command: 'npm', prefix: [] }
+    )
   })
 
   it('can read the host npm version', () => {
